@@ -82,6 +82,13 @@ namespace godot {
 
         void set_programmer_callback(const String& p_programmers_callback_sound_key);
 
+        bool set_dsp_parameter_int(const String& dsp_name, int param_index, int value) const;
+        bool set_dsp_parameter_int_by_name(const String& dsp_name, const String& param_name, int value) const;
+        bool set_dsp_parameter_float(const String& dsp_name, int param_index, float value) const;
+        bool set_dsp_parameter_float_by_name(const String& dsp_name, const String& param_name, float value) const;
+        bool set_dsp_parameter_bool(const String& dsp_name, int param_index, bool value) const;
+        bool set_dsp_parameter_bool_by_name(const String& dsp_name, const String& param_name, bool value) const;
+
 #ifdef TOOLS_ENABLED
         void tool_remove_all_parameters();
         void tool_remove_parameter(uint64_t parameter_id);
@@ -870,6 +877,42 @@ namespace godot {
 #endif
 
     template<class Derived, class NodeType>
+    bool FmodEventEmitter<Derived, NodeType>::set_dsp_parameter_int(const String& dsp_name, int param_index, int value) const {
+        if (_event.is_null() || !_event->is_valid()) { return false; }
+        return _event->set_dsp_parameter_int(dsp_name, param_index, value);
+    }
+
+    template<class Derived, class NodeType>
+    bool FmodEventEmitter<Derived, NodeType>::set_dsp_parameter_int_by_name(const String& dsp_name, const String& param_name, int value) const {
+        if (_event.is_null() || !_event->is_valid()) { return false; }
+        return _event->set_dsp_parameter_int_by_name(dsp_name, param_name, value);
+    }
+
+    template<class Derived, class NodeType>
+    bool FmodEventEmitter<Derived, NodeType>::set_dsp_parameter_float(const String& dsp_name, int param_index, float value) const {
+        if (_event.is_null() || !_event->is_valid()) { return false; }
+        return _event->set_dsp_parameter_float(dsp_name, param_index, value);
+    }
+
+    template<class Derived, class NodeType>
+    bool FmodEventEmitter<Derived, NodeType>::set_dsp_parameter_float_by_name(const String& dsp_name, const String& param_name, float value) const {
+        if (_event.is_null() || !_event->is_valid()) { return false; }
+        return _event->set_dsp_parameter_float_by_name(dsp_name, param_name, value);
+    }
+
+    template<class Derived, class NodeType>
+    bool FmodEventEmitter<Derived, NodeType>::set_dsp_parameter_bool(const String& dsp_name, int param_index, bool value) const {
+        if (_event.is_null() || !_event->is_valid()) { return false; }
+        return _event->set_dsp_parameter_bool(dsp_name, param_index, value);
+    }
+
+    template<class Derived, class NodeType>
+    bool FmodEventEmitter<Derived, NodeType>::set_dsp_parameter_bool_by_name(const String& dsp_name, const String& param_name, bool value) const {
+        if (_event.is_null() || !_event->is_valid()) { return false; }
+        return _event->set_dsp_parameter_bool_by_name(dsp_name, param_name, value);
+    }
+
+    template<class Derived, class NodeType>
     const StringName& FmodEventEmitter<Derived, NodeType>::get_class_static() {
         return Derived::get_class_static();
     }
@@ -905,6 +948,12 @@ namespace godot {
         ClassDB::bind_method(D_METHOD("get_timeline_position"), &Derived::get_timeline_position);
         ClassDB::bind_method(D_METHOD("set_timeline_position", "position"), &Derived::set_timeline_position);
         ClassDB::bind_method(D_METHOD("set_programmer_callback", "sound_key"), &Derived::set_programmer_callback);
+        ClassDB::bind_method(D_METHOD("set_dsp_parameter_int", "dsp_name", "param_index", "value"), &Derived::set_dsp_parameter_int);
+        ClassDB::bind_method(D_METHOD("set_dsp_parameter_int_by_name", "dsp_name", "param_name", "value"), &Derived::set_dsp_parameter_int_by_name);
+        ClassDB::bind_method(D_METHOD("set_dsp_parameter_float", "dsp_name", "param_index", "value"), &Derived::set_dsp_parameter_float);
+        ClassDB::bind_method(D_METHOD("set_dsp_parameter_float_by_name", "dsp_name", "param_name", "value"), &Derived::set_dsp_parameter_float_by_name);
+        ClassDB::bind_method(D_METHOD("set_dsp_parameter_bool", "dsp_name", "param_index", "value"), &Derived::set_dsp_parameter_bool);
+        ClassDB::bind_method(D_METHOD("set_dsp_parameter_bool_by_name", "dsp_name", "param_name", "value"), &Derived::set_dsp_parameter_bool_by_name);
         ClassDB::bind_method(D_METHOD("_emit_callbacks", "dict", "type"), &Derived::_emit_callbacks);
 
 #ifdef TOOLS_ENABLED

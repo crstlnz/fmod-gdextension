@@ -241,7 +241,7 @@ void FmodServer::init(const Ref<FmodSettings>& p_settings) {
         studio_init_flags |= FMOD_STUDIO_INIT_SYNCHRONOUS_UPDATE;
     }
 
-    FMOD_INITFLAGS init_flags = FMOD_INIT_3D_RIGHTHANDED;
+    FMOD_INITFLAGS init_flags = FMOD_INIT_NORMAL;
 
 #ifdef WEB_ENABLED
     // FMOD's audio worklet looks its mixer up with Module.cwrap, which only finds the main module's exports. This

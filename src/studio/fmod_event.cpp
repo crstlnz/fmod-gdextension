@@ -1,3 +1,5 @@
+#include <cstring>
+
 #include "fmod.h"
 #include "fmod_server.h"
 #include "helpers/common.h"
@@ -43,6 +45,12 @@ void FmodEvent::_bind_methods() {
     ClassDB::bind_method(D_METHOD("is_valid"), &FmodEvent::is_valid);
     ClassDB::bind_method(D_METHOD("release"), &FmodEvent::release);
     ClassDB::bind_method(D_METHOD("get_channel_group"), &FmodEvent::get_channel_group);
+    ClassDB::bind_method(D_METHOD("set_dsp_parameter_int", "dsp_name", "param_index", "value"), &FmodEvent::set_dsp_parameter_int);
+    ClassDB::bind_method(D_METHOD("set_dsp_parameter_int_by_name", "dsp_name", "param_name", "value"), &FmodEvent::set_dsp_parameter_int_by_name);
+    ClassDB::bind_method(D_METHOD("set_dsp_parameter_float", "dsp_name", "param_index", "value"), &FmodEvent::set_dsp_parameter_float);
+    ClassDB::bind_method(D_METHOD("set_dsp_parameter_float_by_name", "dsp_name", "param_name", "value"), &FmodEvent::set_dsp_parameter_float_by_name);
+    ClassDB::bind_method(D_METHOD("set_dsp_parameter_bool", "dsp_name", "param_index", "value"), &FmodEvent::set_dsp_parameter_bool);
+    ClassDB::bind_method(D_METHOD("set_dsp_parameter_bool_by_name", "dsp_name", "param_name", "value"), &FmodEvent::set_dsp_parameter_bool_by_name);
 
     ADD_PROPERTY(PropertyInfo(Variant::BOOL, "paused",PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_paused", "get_paused");
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "pitch",PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_pitch", "get_pitch");
@@ -310,6 +318,145 @@ Ref<FmodChannelGroup> FmodEvent::get_channel_group() const {
     }
 
     return {};
+}
+
+FMOD::DSP* FmodEvent::_find_dsp_in_channel_group(FMOD::ChannelGroup* channel_group, const char* target_name) {
+    if (!channel_group || !target_name || target_name[0] == '\0') {
+        return nullptr;
+    }
+
+    int num_dsps = 0;
+    if (channel_group->getNumDSPs(&num_dsps) == FMOD_OK) {
+        for (int i = 0; i < num_dsps; ++i) {
+            FMOD::DSP* dsp = nullptr;
+            if (channel_group->getDSP(i, &dsp) == FMOD_OK && dsp != nullptr) {
+                char name[64] = {};
+                if (dsp->getInfo(name, nullptr, nullptr, nullptr, nullptr) == FMOD_OK) {
+                    if (std::strcmp(name, target_name) == 0) {
+                        return dsp;
+                    }
+                }
+            }
+        }
+    }
+
+    int num_groups = 0;
+    if (channel_group->getNumGroups(&num_groups) == FMOD_OK) {
+        for (int i = 0; i < num_groups; ++i) {
+            FMOD::ChannelGroup* sub_group = nullptr;
+            if (channel_group->getGroup(i, &sub_group) == FMOD_OK && sub_group != nullptr) {
+                if (FMOD::DSP* found = _find_dsp_in_channel_group(sub_group, target_name)) {
+                    return found;
+                }
+            }
+        }
+    }
+
+    return nullptr;
+}
+
+FMOD::DSP* FmodEvent::_find_dsp(const String& dsp_name) const {
+    if (_wrapped == nullptr || !is_valid()) {
+        return nullptr;
+    }
+
+    FMOD::ChannelGroup* channel_group = nullptr;
+    const FMOD_RESULT res = _wrapped->getChannelGroup(&channel_group);
+    if (res == FMOD_ERR_STUDIO_NOT_LOADED || res == FMOD_ERR_INVALID_HANDLE || channel_group == nullptr) {
+        // Channel group may still be initializing on the Studio thread; let callers retry next frame without noise.
+        return nullptr;
+    }
+    if (!ERROR_CHECK_WITH_REASON(res, vformat("Cannot get ChannelGroup"))) {
+        return nullptr;
+    }
+
+    return _find_dsp_in_channel_group(channel_group, dsp_name.utf8().get_data());
+}
+
+int FmodEvent::_find_dsp_parameter_index(FMOD::DSP* dsp, const String& param_name, FMOD_DSP_PARAMETER_TYPE expected_type) {
+    if (!dsp) {
+        return -1;
+    }
+
+    int num_params = 0;
+    if (dsp->getNumParameters(&num_params) != FMOD_OK) {
+        return -1;
+    }
+
+    const CharString target = param_name.utf8();
+    const char* target_str = target.get_data();
+    for (int i = 0; i < num_params; ++i) {
+        FMOD_DSP_PARAMETER_DESC* desc = nullptr;
+        if (dsp->getParameterInfo(i, &desc) == FMOD_OK && desc != nullptr) {
+            char safe_name[sizeof(desc->name) + 1] = {};
+            std::memcpy(safe_name, desc->name, sizeof(desc->name));
+            if (std::strcmp(safe_name, target_str) == 0) {
+                return desc->type == expected_type ? i : -1;
+            }
+        }
+    }
+
+    return -1;
+}
+
+bool FmodEvent::set_dsp_parameter_int(const String& dsp_name, int param_index, int value) const {
+    FMOD::DSP* dsp = _find_dsp(dsp_name);
+    if (!dsp) {
+        return false;
+    }
+    return dsp->setParameterInt(param_index, value) == FMOD_OK;
+}
+
+bool FmodEvent::set_dsp_parameter_int_by_name(const String& dsp_name, const String& param_name, int value) const {
+    FMOD::DSP* dsp = _find_dsp(dsp_name);
+    if (!dsp) {
+        return false;
+    }
+    const int param_index = _find_dsp_parameter_index(dsp, param_name, FMOD_DSP_PARAMETER_TYPE_INT);
+    if (param_index < 0) {
+        return false;
+    }
+    return dsp->setParameterInt(param_index, value) == FMOD_OK;
+}
+
+bool FmodEvent::set_dsp_parameter_float(const String& dsp_name, int param_index, float value) const {
+    FMOD::DSP* dsp = _find_dsp(dsp_name);
+    if (!dsp) {
+        return false;
+    }
+    return dsp->setParameterFloat(param_index, value) == FMOD_OK;
+}
+
+bool FmodEvent::set_dsp_parameter_float_by_name(const String& dsp_name, const String& param_name, float value) const {
+    FMOD::DSP* dsp = _find_dsp(dsp_name);
+    if (!dsp) {
+        return false;
+    }
+    const int param_index = _find_dsp_parameter_index(dsp, param_name, FMOD_DSP_PARAMETER_TYPE_FLOAT);
+    if (param_index < 0) {
+        return false;
+    }
+    return dsp->setParameterFloat(param_index, value) == FMOD_OK;
+}
+
+bool FmodEvent::set_dsp_parameter_bool(const String& dsp_name, int param_index, bool value) const {
+    FMOD::DSP* dsp = _find_dsp(dsp_name);
+    if (!dsp) {
+        return false;
+    }
+    return dsp->setParameterBool(param_index, value) == FMOD_OK;
+}
+
+bool FmodEvent::set_dsp_parameter_bool_by_name(const String& dsp_name, const String& param_name, bool value) const {
+    FMOD::DSP* dsp = _find_dsp(dsp_name);
+    if (!dsp) {
+        return false;
+    }
+    const int param_index = _find_dsp_parameter_index(dsp, param_name, FMOD_DSP_PARAMETER_TYPE_BOOL);
+    if (param_index < 0) {
+        return false;
+    }
+    return dsp->setParameterBool(param_index, value) == FMOD_OK;
 }
 
 FmodEvent::~FmodEvent() {

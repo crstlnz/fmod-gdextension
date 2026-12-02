@@ -94,9 +94,20 @@ namespace godot {
         void set_programmer_callback(const String& p_programmers_callback_sound_key);
         const String& get_programmers_callback_sound_key() const;
         Ref<FmodChannelGroup> get_channel_group() const;
+        bool set_dsp_parameter_int(const String& dsp_name, int param_index, int value) const;
+        bool set_dsp_parameter_int_by_name(const String& dsp_name, const String& param_name, int value) const;
+        bool set_dsp_parameter_float(const String& dsp_name, int param_index, float value) const;
+        bool set_dsp_parameter_float_by_name(const String& dsp_name, const String& param_name, float value) const;
+        bool set_dsp_parameter_bool(const String& dsp_name, int param_index, bool value) const;
+        bool set_dsp_parameter_bool_by_name(const String& dsp_name, const String& param_name, bool value) const;
 
     protected:
         static void _bind_methods();
+
+    private:
+        FMOD::DSP* _find_dsp(const String& dsp_name) const;
+        static FMOD::DSP* _find_dsp_in_channel_group(FMOD::ChannelGroup* channel_group, const char* target_name);
+        static int _find_dsp_parameter_index(FMOD::DSP* dsp, const String& param_name, FMOD_DSP_PARAMETER_TYPE expected_type);
     };
 }// namespace godot
 
